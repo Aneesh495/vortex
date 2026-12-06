@@ -79,6 +79,24 @@ class TestVortexPythonSdk(unittest.TestCase):
         consumer.seek("orders", 0, 10)
         self.assertEqual(consumer.position("orders", 0), 10)
 
+    def test_duplicate_records_do_not_rewind_consumer_position(self):
+        consumer = VortexConsumer()
+        consumer.assign([("orders", 0)])
+        older = ConsumerRecord(topic="orders", partition=0, offset=3, timestamp=0)
+        newer = ConsumerRecord(topic="orders", partition=0, offset=7, timestamp=0)
+
+        consumer.buffer_records([newer, older])
+        self.assertEqual(consumer.poll(), [newer, older])
+        self.assertEqual(consumer.position("orders", 0), 8)
+
+        consumer.commit_sync()
+        self.assertEqual(consumer.committed("orders", 0), 8)
+
+        consumer.seek("orders", 0, 3)
+        consumer.buffer_records([older])
+        consumer.poll()
+        self.assertEqual(consumer.position("orders", 0), 4)
+
     def test_admin_create_and_describe_topic(self):
         admin = VortexAdmin()
         res1 = admin.create_topic("payments", 12, 3)
