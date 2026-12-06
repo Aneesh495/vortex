@@ -60,7 +60,7 @@ class VortexConsumer:
 
         for rec in batch:
             key = f"{rec.topic}-{rec.partition}"
-            self.positions[key] = rec.offset + 1
+            self.positions[key] = max(self.positions.get(key, 0), rec.offset + 1)
 
         return batch
 
