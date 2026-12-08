@@ -98,7 +98,7 @@ class VortexProducer:
                 producer_id=1,
                 producer_epoch=0,
                 first_timestamp=records[0].timestamp,
-                max_timestamp=records[-1].timestamp,
+                max_timestamp=max(record.timestamp for record in records),
                 last_offset_delta=records[-1].offset - records[0].offset,
                 records=records,
             )
