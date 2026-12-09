@@ -56,6 +56,16 @@ class TestVortexPythonSdk(unittest.TestCase):
         self.assertGreater(len(drained), 0)
         self.assertEqual(len(producer.accumulator), 0)
 
+    def test_producer_drains_topic_names_containing_colons(self):
+        producer = VortexProducer()
+        producer.send_to_partition("team:updates", 2, b"k", b"v")
+        producer.send_to_partition("team", 0, None, b"other")
+        drained = producer.drain_batches()
+        self.assertEqual([(topic, partition) for topic, partition, _ in drained],
+                         [("team:updates", 2), ("team", 0)])
+        self.assertTrue(all(payload for _, _, payload in drained))
+        self.assertEqual(producer.drain_batches(), [])
+
     def test_consumer_poll_and_commit(self):
         consumer = VortexConsumer()
         tp0 = ("orders", 0)

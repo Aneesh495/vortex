@@ -3,7 +3,7 @@
 
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 from .protocol import Record, RecordBatch
 
 @dataclass
@@ -45,7 +45,7 @@ class VortexProducer:
         self.config = config or ProducerConfig()
         self.partitioner = Partitioner()
         self.metadata: Dict[str, int] = {}
-        self.accumulator: Dict[str, List[Record]] = {}
+        self.accumulator: Dict[Tuple[str, int], List[Record]] = {}
         self.sent_records_count = 0
 
     def register_topic_metadata(self, topic: str, num_partitions: int) -> None:
@@ -60,7 +60,7 @@ class VortexProducer:
         return self.send_to_partition(topic, partition, key, value)
 
     def send_to_partition(self, topic: str, partition: int, key: Optional[bytes], value: bytes) -> RecordMetadata:
-        bucket_key = f"{topic}:{partition}"
+        bucket_key = (topic, partition)
         if bucket_key not in self.accumulator:
             self.accumulator[bucket_key] = []
 
@@ -85,12 +85,9 @@ class VortexProducer:
 
     def drain_batches(self) -> List[tuple]:
         drained = []
-        for bucket_key, records in list(self.accumulator.items()):
+        for (topic, partition), records in self.accumulator.items():
             if not records:
                 continue
-            topic, p_str = bucket_key.split(":")
-            partition = int(p_str)
-
             batch = RecordBatch(
                 base_offset=records[0].offset,
                 magic=2,
