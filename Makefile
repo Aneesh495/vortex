@@ -23,7 +23,6 @@ run-broker:
 clean:
 	dotnet clean
 	rm -rf tests/Vortex.Tests/TestResults
-	rm -rf /tmp/vortex-data*
 
 lint-emdash:
 	@echo "Checking for illegal em dashes in source and documentation..."
