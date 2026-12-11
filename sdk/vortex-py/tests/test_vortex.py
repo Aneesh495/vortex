@@ -107,6 +107,15 @@ class TestVortexPythonSdk(unittest.TestCase):
         consumer.poll()
         self.assertEqual(consumer.position("orders", 0), 4)
 
+    def test_admin_rejects_nonpositive_replication_without_creating_topic(self):
+        admin = VortexAdmin()
+        for factor in (0, -1):
+            with self.subTest(factor=factor):
+                self.assertEqual(admin.create_topic("measurements", 2, factor),
+                                 VortexError.CORRUPT_MESSAGE)
+                self.assertIsNone(admin.describe_topic("measurements"))
+        self.assertEqual(admin.create_topic("measurements", 2, 1), VortexError.NONE)
+
     def test_admin_create_and_describe_topic(self):
         admin = VortexAdmin()
         res1 = admin.create_topic("payments", 12, 3)
