@@ -19,7 +19,7 @@ class VortexAdmin:
     def create_topic(self, name: str, partition_count: int, replication_factor: int = 1) -> int:
         if not name:
             return VortexError.UNKNOWN_TOPIC_OR_PARTITION
-        if partition_count <= 0:
+        if partition_count <= 0 or replication_factor <= 0:
             return VortexError.CORRUPT_MESSAGE
         if name in self.topics:
             return VortexError.TOPIC_ALREADY_EXISTS
