@@ -4,7 +4,7 @@
 import unittest
 from vortex.protocol import WireFrame, ApiKey, VortexError, Record, RecordBatch
 from vortex.producer import VortexProducer, Partitioner
-from vortex.consumer import VortexConsumer, ConsumerRecord
+from vortex.consumer import ConsumerConfig, VortexConsumer, ConsumerRecord
 from vortex.admin import VortexAdmin
 
 class TestVortexPythonSdk(unittest.TestCase):
@@ -88,6 +88,27 @@ class TestVortexPythonSdk(unittest.TestCase):
 
         consumer.seek("orders", 0, 10)
         self.assertEqual(consumer.position("orders", 0), 10)
+
+    def test_invalid_poll_limit_preserves_buffer_and_position(self):
+        cfg = ConsumerConfig(max_poll_records=-1)
+        consumer = VortexConsumer(cfg)
+        consumer.assign([("orders", 0)])
+        records = [
+            ConsumerRecord(topic="orders", partition=0, offset=i, timestamp=0)
+            for i in range(2)
+        ]
+        consumer.buffer_records(records)
+        for limit in (-1, 0):
+            cfg.max_poll_records = limit
+            with self.subTest(limit=limit):
+                with self.assertRaisesRegex(ValueError, "max_poll_records must be positive"):
+                    consumer.poll()
+                self.assertEqual(consumer.position("orders", 0), 0)
+
+        cfg.max_poll_records = 1
+        self.assertEqual(consumer.poll(), [records[0]])
+        self.assertEqual(consumer.poll(), [records[1]])
+        self.assertEqual(consumer.position("orders", 0), 2)
 
     def test_duplicate_records_do_not_rewind_consumer_position(self):
         consumer = VortexConsumer()
