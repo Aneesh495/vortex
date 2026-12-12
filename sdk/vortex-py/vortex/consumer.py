@@ -54,6 +54,8 @@ class VortexConsumer:
         self.fetch_buffer.extend(records)
 
     def poll(self, timeout_ms: int = 1000) -> List[ConsumerRecord]:
+        if self.config.max_poll_records < 1:
+            raise ValueError("max_poll_records must be positive")
         take = min(self.config.max_poll_records, len(self.fetch_buffer))
         batch = self.fetch_buffer[:take]
         self.fetch_buffer = self.fetch_buffer[take:]
