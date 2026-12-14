@@ -46,6 +46,7 @@ class VortexProducer:
         self.partitioner = Partitioner()
         self.metadata: Dict[str, int] = {}
         self.accumulator: Dict[Tuple[str, int], List[Record]] = {}
+        self._next_offsets: Dict[Tuple[str, int], int] = {}
         self.sent_records_count = 0
 
     def register_topic_metadata(self, topic: str, num_partitions: int) -> None:
@@ -65,7 +66,7 @@ class VortexProducer:
             self.accumulator[bucket_key] = []
 
         now_ms = int(time.time() * 1000)
-        offset = len(self.accumulator[bucket_key])
+        offset = self._next_offsets.get(bucket_key, 0)
         rec = Record(
             offset=offset,
             timestamp=now_ms,
@@ -73,6 +74,7 @@ class VortexProducer:
             value=value,
         )
         self.accumulator[bucket_key].append(rec)
+        self._next_offsets[bucket_key] = offset + 1
         self.sent_records_count += 1
 
         return RecordMetadata(
