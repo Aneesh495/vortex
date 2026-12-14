@@ -1,6 +1,7 @@
 # Copyright (c) Vortex Systems. All rights reserved.
 # Licensed under the MIT License.
 
+import struct
 import unittest
 from vortex.protocol import WireFrame, ApiKey, VortexError, Record, RecordBatch
 from vortex.producer import VortexProducer, Partitioner
@@ -55,6 +56,24 @@ class TestVortexPythonSdk(unittest.TestCase):
         drained = producer.drain_batches()
         self.assertGreater(len(drained), 0)
         self.assertEqual(len(producer.accumulator), 0)
+
+    def test_offsets_continue_across_drains_per_topic_and_partition(self):
+        producer = VortexProducer()
+        self.assertEqual(producer.send_to_partition("metrics", 2, None, b"one").offset, 0)
+        self.assertEqual(producer.send_to_partition("metrics", 2, None, b"two").offset, 1)
+        self.assertEqual(producer.send_to_partition("metrics", 3, None, b"other").offset, 0)
+        first = producer.drain_batches()
+        self.assertEqual([struct.unpack_from(">q", batch)[0] for _, _, batch in first], [0, 0])
+        self.assertEqual(producer.drain_batches(), [])
+
+        self.assertEqual(producer.send_to_partition("metrics", 2, None, b"three").offset, 2)
+        self.assertEqual(producer.send_to_partition("metrics", 3, None, b"next").offset, 1)
+        self.assertEqual(producer.send_to_partition("audit", 2, None, b"separate").offset, 0)
+        second = producer.drain_batches()
+        self.assertEqual(
+            [(topic, part, struct.unpack_from(">q", batch)[0]) for topic, part, batch in second],
+            [("metrics", 2, 2), ("metrics", 3, 1), ("audit", 2, 0)],
+        )
 
     def test_producer_drains_topic_names_containing_colons(self):
         producer = VortexProducer()
