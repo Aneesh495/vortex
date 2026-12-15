@@ -71,8 +71,13 @@ class VortexConsumer:
         return self.positions.get(key, 0)
 
     def seek(self, topic: str, partition: int, offset: int) -> None:
+        """Reset the local cursor and discard queued records from the old fetch."""
         key = f"{topic}-{partition}"
         self.positions[key] = offset
+        self.fetch_buffer = [
+            record for record in self.fetch_buffer
+            if (record.topic, record.partition) != (topic, partition)
+        ]
 
     def commit_sync(self) -> None:
         for tp in self.assigned_partitions:

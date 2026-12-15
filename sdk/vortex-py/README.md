@@ -4,6 +4,9 @@ The SDK provides wire-frame and record-batch codecs plus in-memory helpers
 for producing, consuming, and describing topics. These helpers do not open a
 broker connection. For example, the producer returns encoded batches to the
 caller, and the consumer polls records supplied via `buffer_records`.
+After `consumer.seek(topic, partition, offset)`, supply fresh records for
+that partition beginning at the new offset. Seeking discards records already
+buffered for the old fetch of that partition; the other partitions are unchanged.
 
 ## Try a producer batch
 
