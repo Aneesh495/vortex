@@ -108,6 +108,30 @@ class TestVortexPythonSdk(unittest.TestCase):
         consumer.seek("orders", 0, 10)
         self.assertEqual(consumer.position("orders", 0), 10)
 
+    def test_seek_abandons_already_buffered_records_only_for_that_partition(self):
+        consumer = VortexConsumer()
+        consumer.assign([("events", 0), ("events", 1), ("other", 0)])
+        keep1 = ConsumerRecord("events", 1, 8, 0, value=b"stay")
+        keep2 = ConsumerRecord("other", 0, 9, 0, value=b"stay")
+        consumer.buffer_records([
+            ConsumerRecord("events", 0, 3, 0, value=b"stale-old"),
+            keep1,
+            ConsumerRecord("events", 0, 40, 0, value=b"stale-future"),
+            keep2,
+        ])
+        consumer.seek("events", 0, 20)
+        self.assertEqual(consumer.position("events", 0), 20)
+        self.assertEqual(consumer.poll(), [keep1, keep2])
+        self.assertEqual(consumer.position("events", 0), 20)
+
+        fresh = ConsumerRecord("events", 0, 20, 0, value=b"refetched")
+        consumer.buffer_records([fresh])
+        self.assertEqual(consumer.poll(), [fresh])
+        consumer.commit_sync()
+        self.assertEqual(consumer.committed("events", 0), 21)
+        self.assertEqual(consumer.committed("events", 1), 9)
+        self.assertEqual(consumer.committed("other", 0), 10)
+
     def test_invalid_poll_limit_preserves_buffer_and_position(self):
         cfg = ConsumerConfig(max_poll_records=-1)
         consumer = VortexConsumer(cfg)
