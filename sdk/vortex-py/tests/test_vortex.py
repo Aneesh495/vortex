@@ -39,6 +39,14 @@ class TestVortexPythonSdk(unittest.TestCase):
         self.assertEqual(p2, p3)
         self.assertTrue(0 <= p1 < 8)
 
+    def test_empty_binary_keys_stay_on_one_partition(self):
+        producer = VortexProducer()
+        producer.register_topic_metadata("metrics", 8)
+        routed = [producer.send("metrics", b"", b"value").partition for _ in range(4)]
+        self.assertEqual(routed, [routed[0]] * 4)
+        self.assertEqual([producer.send("metrics", None, b"value").partition
+                          for _ in range(3)], [0, 1, 2])
+
     def test_producer_send_and_drain(self):
         producer = VortexProducer()
         producer.register_topic_metadata("metrics", 4)

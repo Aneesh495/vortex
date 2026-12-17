@@ -31,7 +31,7 @@ class Partitioner:
     def partition(self, key: Optional[bytes], num_partitions: int) -> int:
         if num_partitions <= 0:
             return 0
-        if key:
+        if key is not None:
             h = 2166136261
             for b in key:
                 h = ((h ^ b) * 16777619) & 0xFFFFFFFF
