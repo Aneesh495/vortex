@@ -140,6 +140,22 @@ class TestVortexPythonSdk(unittest.TestCase):
         self.assertEqual(consumer.committed("events", 1), 9)
         self.assertEqual(consumer.committed("other", 0), 10)
 
+    def test_invalid_seek_preserves_the_cursor_and_queued_records(self):
+        consumer = VortexConsumer()
+        consumer.assign([("orders", 0)])
+        consumer.seek("orders", 0, 5)
+        queued = ConsumerRecord(topic="orders", partition=0, offset=5, timestamp=0)
+        consumer.buffer_records([queued])
+
+        for offset in (-1, 5.5, True):
+            with self.subTest(offset=offset):
+                with self.assertRaisesRegex(ValueError, "offset must be a non-negative integer"):
+                    consumer.seek("orders", 0, offset)
+                self.assertEqual(consumer.position("orders", 0), 5)
+
+        self.assertEqual(consumer.poll(), [queued])
+        self.assertEqual(consumer.position("orders", 0), 6)
+
     def test_invalid_poll_limit_preserves_buffer_and_position(self):
         cfg = ConsumerConfig(max_poll_records=-1)
         consumer = VortexConsumer(cfg)
