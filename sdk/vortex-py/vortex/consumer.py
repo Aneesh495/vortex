@@ -72,6 +72,8 @@ class VortexConsumer:
 
     def seek(self, topic: str, partition: int, offset: int) -> None:
         """Reset the local cursor and discard queued records from the old fetch."""
+        if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
         key = f"{topic}-{partition}"
         self.positions[key] = offset
         self.fetch_buffer = [
