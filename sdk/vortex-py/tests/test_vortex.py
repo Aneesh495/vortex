@@ -83,6 +83,18 @@ class TestVortexPythonSdk(unittest.TestCase):
             [("metrics", 2, 2), ("metrics", 3, 1), ("audit", 2, 0)],
         )
 
+    def test_explicit_partition_rejects_invalid_values_without_buffering(self):
+        producer = VortexProducer()
+        producer.register_topic_metadata("metrics", 2)
+        for topic, partition in (("metrics", -1), ("metrics", 2), ("unknown", -1)):
+            with self.subTest(topic=topic, partition=partition):
+                with self.assertRaisesRegex(ValueError, "Invalid partition"):
+                    producer.send_to_partition(topic, partition, None, b"invalid")
+        self.assertEqual(producer.sent_records_count, 0)
+        self.assertEqual(producer.drain_batches(), [])
+        self.assertEqual(producer.send_to_partition("metrics", 1, None, b"valid").offset, 0)
+        self.assertEqual(producer.send_to_partition("unknown", 4, None, b"valid").offset, 0)
+
     def test_producer_drains_topic_names_containing_colons(self):
         producer = VortexProducer()
         producer.send_to_partition("team:updates", 2, b"k", b"v")
