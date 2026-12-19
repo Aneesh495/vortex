@@ -61,6 +61,9 @@ class VortexProducer:
         return self.send_to_partition(topic, partition, key, value)
 
     def send_to_partition(self, topic: str, partition: int, key: Optional[bytes], value: bytes) -> RecordMetadata:
+        partition_count = self.metadata.get(topic)
+        if partition < 0 or (partition_count is not None and partition_count > 0 and partition >= partition_count):
+            raise ValueError(f"Invalid partition {partition} for topic {topic!r}")
         bucket_key = (topic, partition)
         if bucket_key not in self.accumulator:
             self.accumulator[bucket_key] = []
