@@ -138,6 +138,8 @@ class WireFrame:
         if len(data) < 8:
             raise ValueError("Frame data too short for header")
         total_len = struct.unpack(">i", data[0:4])[0]
+        if total_len < 14 or total_len != len(data) - 4:
+            raise ValueError("Invalid wire frame length")
         crc = struct.unpack(">I", data[4:8])[0]
         body = data[8:4 + total_len]
 
@@ -146,6 +148,8 @@ class WireFrame:
             raise ValueError("CRC32 mismatch in wire frame")
 
         api_key, api_version, correlation_id, cid_len = struct.unpack(">hhih", body[0:10])
+        if cid_len < 0 or cid_len > len(body) - 10:
+            raise ValueError("Invalid client ID length")
         client_id = body[10:10 + cid_len].decode("utf-8")
         payload = body[10 + cid_len:]
 
