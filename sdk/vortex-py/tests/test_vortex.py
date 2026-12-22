@@ -3,6 +3,7 @@
 
 import struct
 import unittest
+import zlib
 from vortex.protocol import WireFrame, ApiKey, VortexError, Record, RecordBatch
 from vortex.producer import VortexProducer, Partitioner
 from vortex.consumer import ConsumerConfig, VortexConsumer, ConsumerRecord
@@ -28,6 +29,25 @@ class TestVortexPythonSdk(unittest.TestCase):
         self.assertEqual(decoded.correlation_id, 101)
         self.assertEqual(decoded.client_id, "vortex-py-client")
         self.assertEqual(decoded.payload, payload)
+
+    def test_wire_decode_rejects_inconsistent_lengths(self):
+        good = WireFrame(ApiKey.PRODUCE, 2, 101, "client", b"payload").encode()
+
+        def frame_with_body(body):
+            return struct.pack(">iI", len(body) + 4, zlib.crc32(body)) + body
+
+        for malformed in (
+            good + b"extra",
+            struct.pack(">i", len(good) + 10) + good[4:],
+            frame_with_body(b"short"),
+            frame_with_body(struct.pack(">hhih", 0, 2, 101, -1) + b"payload"),
+            frame_with_body(struct.pack(">hhih", 0, 2, 101, 9) + b"abc"),
+        ):
+            with self.subTest(data=malformed):
+                with self.assertRaises(ValueError):
+                    WireFrame.decode(malformed)
+        self.assertEqual(WireFrame.decode(good).payload, b"payload")
+        self.assertEqual(WireFrame.decode(WireFrame(0, 2, 101, "", b"").encode()).client_id, "")
 
     def test_partitioner_deterministic_hash(self):
         partitioner = Partitioner()
