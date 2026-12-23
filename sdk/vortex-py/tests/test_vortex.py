@@ -115,6 +115,20 @@ class TestVortexPythonSdk(unittest.TestCase):
         self.assertEqual(producer.send_to_partition("metrics", 1, None, b"valid").offset, 0)
         self.assertEqual(producer.send_to_partition("unknown", 4, None, b"valid").offset, 0)
 
+    def test_invalid_partition_types_and_metadata_do_not_change_offsets(self):
+        producer = VortexProducer()
+        producer.register_topic_metadata("metrics", 2)
+        for value in (True, False, 0.5, "1", None):
+            with self.subTest(partition=value), self.assertRaisesRegex(ValueError, "Invalid partition"):
+                producer.send_to_partition("metrics", value, None, b"bad")
+        for value in (True, False, 0, -1, 2.5, "2"):
+            with self.subTest(count=value), self.assertRaisesRegex(ValueError, "partition count"):
+                producer.register_topic_metadata("metrics", value)
+        self.assertEqual(producer.get_partition_count("metrics"), 2)
+        self.assertEqual(producer.sent_records_count, 0)
+        self.assertEqual(producer.drain_batches(), [])
+        self.assertEqual(producer.send_to_partition("metrics", 1, None, b"ok").offset, 0)
+
     def test_producer_drains_topic_names_containing_colons(self):
         producer = VortexProducer()
         producer.send_to_partition("team:updates", 2, b"k", b"v")
