@@ -50,6 +50,8 @@ class VortexProducer:
         self.sent_records_count = 0
 
     def register_topic_metadata(self, topic: str, num_partitions: int) -> None:
+        if type(num_partitions) is not int or num_partitions <= 0:
+            raise ValueError("partition count must be a positive integer")
         self.metadata[topic] = num_partitions
 
     def get_partition_count(self, topic: str) -> int:
@@ -62,7 +64,7 @@ class VortexProducer:
 
     def send_to_partition(self, topic: str, partition: int, key: Optional[bytes], value: bytes) -> RecordMetadata:
         partition_count = self.metadata.get(topic)
-        if partition < 0 or (partition_count is not None and partition_count > 0 and partition >= partition_count):
+        if type(partition) is not int or partition < 0 or (partition_count is not None and partition >= partition_count):
             raise ValueError(f"Invalid partition {partition} for topic {topic!r}")
         bucket_key = (topic, partition)
         if bucket_key not in self.accumulator:
