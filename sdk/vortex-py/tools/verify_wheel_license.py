@@ -23,5 +23,10 @@ def verify(wheel: Path, source_license: Path) -> None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] in ("-h", "--help"):
+        print("Usage: verify_wheel_license.py WHEEL")
+        raise SystemExit(0)
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+        raise SystemExit("Usage: verify_wheel_license.py WHEEL")
     verify(Path(sys.argv[1]), Path(__file__).resolve().parents[1] / "LICENSE")
     print("Wheel contains the exact MIT license and declares it in METADATA")
